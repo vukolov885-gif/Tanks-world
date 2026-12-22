@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>WORLD OF TANKS: GLOBAL WAR — Онлайн</title>
+<meta name="description" content="3D танковый экшен в браузере: одиночная игра, ИИ-союзники, онлайн-комнаты с друзьями, захват территорий.">
+<style>
+:root{
+  --bg:#12150d; --panel:#1b2013; --panel2:#232a18; --line:#3d4a26;
+  --gold:#d9a81c; --gold2:#f5c93c; --red:#c0392b; --green:#7fae3a;
+  --text:#e8e6da; --dim:#a8ad98; --accent:#e67e22;
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--text);
+  font-family:"Segoe UI",Roboto,Helvetica,Arial,sans-serif; user-select:none;}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0}
+.screen{position:fixed;inset:0;z-index:10;display:none;flex-direction:column;overflow-y:auto;
+  background:linear-gradient(180deg,rgba(10,12,6,.35) 0%,rgba(10,12,6,.82) 55%,rgba(10,12,6,.94) 100%);}
+.screen.active{display:flex}
+.topbar{display:flex;align-items:center;gap:12px;padding:12px 16px;background:rgba(15,18,10,.85);
+  border-bottom:2px solid var(--gold);position:sticky;top:0;z-index:5;flex-wrap:wrap}
+.topbar .logo{font-weight:900;letter-spacing:2px;color:var(--gold2);font-size:20px;text-shadow:0 2px 0 #000}
+.topbar .spacer{flex:1}
+.chip{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 12px;font-size:14px;white-space:nowrap}
+.chip b{color:var(--gold2)}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block;margin-right:6px;vertical-align:middle}
+.dot.on{background:#2ecc71;box-shadow:0 0 8px #2ecc71}.dot.off{background:#888}
+.btn{cursor:pointer;border:1px solid var(--gold);background:linear-gradient(180deg,#3a421f,#262d13);color:var(--text);
+  padding:13px 18px;font-size:16px;font-weight:700;letter-spacing:1px;border-radius:6px;position:relative;
+  clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px);transition:.15s}
+.btn:hover{background:linear-gradient(180deg,#55612e,#39451d);border-color:var(--gold2);transform:translateY(-1px)}
+.btn:active{transform:scale(.98)}
+.btn.primary{background:linear-gradient(180deg,#c99a12,#9a7408);color:#141000;border-color:var(--gold2)}
+.btn.primary:hover{background:linear-gradient(180deg,#f5c93c,#c99a12)}
+.btn.danger{border-color:var(--red);background:linear-gradient(180deg,#5a1d16,#3a120c)}
+.btn.ghost{background:rgba(0,0,0,.4);border-color:var(--line)}
+.btn.small{padding:8px 12px;font-size:13px}
+.btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
+.btn.big{font-size:22px;padding:18px 34px}
+.content{padding:18px;max-width:1100px;width:100%;margin:0 auto;flex:1}
+h2.sec{color:var(--gold2);letter-spacing:2px;margin:6px 0 14px;text-transform:uppercase;border-bottom:2px solid var(--line);padding-bottom:8px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:14px}
+.grid-menu{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px;padding:20px}
+.menu-tile{cursor:pointer;background:linear-gradient(160deg,var(--panel2),var(--panel));border:1px solid var(--line);
+  border-radius:12px;padding:26px 18px;text-align:center;transition:.15s;position:relative;overflow:hidden}
+.menu-tile:hover{border-color:var(--gold);transform:translateY(-3px);box-shadow:0 10px 24px rgba(0,0,0,.5)}
+.menu-tile .ico{font-size:44px;display:block;margin-bottom:10px}
+.menu-tile b{font-size:19px;letter-spacing:1.5px;color:var(--gold2);display:block}
+.menu-tile span{color:var(--dim);font-size:13px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+label{font-size:13px;color:var(--dim);display:block;margin-bottom:5px}
+input,select,textarea{width:100%;background:#0f120a;border:1px solid var(--line);color:var(--text);
+  border-radius:6px;padding:10px 12px;font-size:15px;outline:none}
+input:focus,select:focus{border-color:var(--gold)}
+.statbar{height:12px;background:#0c0f08;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.statbar>div{height:100%;background:linear-gradient(90deg,#8a6d0a,var(--gold2));transition:width .3s}
+.tank-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
+.tank-card{background:var(--panel);border:2px solid var(--line);border-radius:10px;padding:14px;cursor:pointer;transition:.15s}
+.tank-card:hover{border-color:var(--gold)}
+.tank-card.selected{border-color:var(--gold2);box-shadow:0 0 0 2px var(--gold2),0 8px 20px rgba(0,0,0,.5)}
+.tank-card h3{margin:0 0 4px;font-size:17px}.tank-card .nation{color:var(--gold2);font-size:12px;letter-spacing:1px}
+.tank-card .price{margin-top:8px;font-weight:700;color:var(--gold2)}
+.tank-card .owned{color:#2ecc71;font-weight:700}
+.friend-row{display:flex;align-items:center;gap:12px;background:var(--panel);border:1px solid var(--line);
+  border-radius:10px;padding:12px 14px;margin-bottom:10px;flex-wrap:wrap}
+.avatar{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  font-weight:900;font-size:18px;color:#141000;border:2px solid var(--gold);flex:0 0 auto}
+.map-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
+.region{cursor:pointer;border:2px solid var(--line);border-radius:10px;padding:16px 12px;text-align:center;background:var(--panel);transition:.15s}
+.region:hover{border-color:var(--gold);transform:translateY(-2px)}
+.region .flag{font-size:34px;display:block}
+.region b{display:block;margin:6px 0 3px}
+.region span{font-size:12px;color:var(--dim)}
+.region.us{border-color:#4a90d9}.region.de{border-color:#d9a81c}.region.ne{border-color:#888}
+.region.mine{box-shadow:0 0 0 2px var(--gold2)}
+/* Splash */
+#screen-splash{align-items:center;justify-content:center;text-align:center;background:radial-gradient(ellipse at center,rgba(10,12,6,.15),rgba(10,12,6,.78) 75%)}
+.game-title{font-size:clamp(38px,9vw,92px);font-weight:900;letter-spacing:4px;line-height:1.02;color:#f5e9b0;
+  text-shadow:0 4px 0 #5c4503,0 8px 24px rgba(0,0,0,.85);margin:0}
+.game-title .sub{display:block;font-size:clamp(20px,4.5vw,44px);color:var(--gold2);letter-spacing:14px;margin-top:6px}
+.splash-tag{margin:18px 0 28px;color:#d8d5c5;font-size:clamp(14px,2.4vw,19px);text-shadow:0 2px 6px #000}
+.splash-btns{display:flex;gap:14px;flex-wrap:wrap;justify-content:center}
+.hint{margin-top:26px;color:var(--dim);font-size:13px}
+#loadbar-wrap{width:min(420px,80vw);height:10px;border:1px solid var(--gold);border-radius:6px;overflow:hidden;margin-top:22px;display:none}
+#loadbar{height:100%;width:0%;background:var(--gold2)}
+/* HUD */
+#hud{position:fixed;inset:0;z-index:20;display:none;pointer-events:none}
+#hud.active{display:block}
+#hud .top-center{position:absolute;top:10px;left:50%;transform:translateX(-50%);text-align:center;width:min(520px,92vw)}
+.score-row{display:flex;justify-content:space-between;gap:10px;font-weight:900;font-size:clamp(16px,3vw,24px);
+  text-shadow:0 2px 4px #000}
+.score-row .ally{color:#7fd67f}.score-row .enemy{color:#ff8a7a}
+#zone-bar{height:10px;background:rgba(0,0,0,.55);border:1px solid var(--gold);border-radius:5px;margin-top:6px;overflow:hidden;display:flex}
+#zone-bar .za{background:#2ecc71}#zone-bar .ze{background:#e74c3c}#zone-bar .zn{background:#777}
+#hud-left{position:absolute;left:14px;bottom:14px;width:min(330px,60vw);pointer-events:auto}
+#hp-bar{height:18px;background:rgba(0,0,0,.6);border:1px solid var(--gold);border-radius:5px;overflow:hidden}
+#hp-fill{height:100%;background:linear-gradient(90deg,#2ecc71,#a8e063);width:100%}
+#hp-text{font-size:13px;margin-top:4px;text-shadow:0 1px 3px #000;font-weight:700}
+#reload-wrap{margin-top:8px}
+#reload-fill{height:8px;background:var(--gold2);width:100%;border-radius:4px}
+#minimap{position:absolute;right:14px;bottom:14px;border:2px solid var(--gold);border-radius:10px;background:#24351a;pointer-events:auto}
+#killfeed{position:absolute;top:96px;right:14px;width:min(320px,70vw);font-size:13px;text-shadow:0 1px 3px #000}
+#killfeed div{margin-bottom:4px;background:rgba(0,0,0,.45);padding:4px 8px;border-radius:5px}
+#hud-buttons{position:absolute;top:10px;left:14px;display:flex;gap:8px;pointer-events:auto}
+#objective{position:absolute;top:76px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.55);
+  padding:6px 14px;border-radius:8px;border:1px solid var(--line);font-size:14px;text-shadow:0 1px 3px #000;white-space:nowrap}
+#char-hp{position:absolute;left:14px;bottom:110px;width:min(330px,60vw);display:none}
+#capture-prompt{position:absolute;left:50%;bottom:30%;transform:translateX(-50%);background:rgba(0,0,0,.7);
+  border:2px solid var(--gold2);padding:12px 22px;border-radius:10px;font-size:17px;font-weight:700;display:none;text-align:center}
+#damage-vignette{position:fixed;inset:0;pointer-events:none;z-index:19;opacity:0;
+  background:radial-gradient(ellipse at center,transparent 55%,rgba(200,0,0,.55) 100%)}
+/* Экранные кнопки-стрелки (телефон) */
+#touch-ui{position:fixed;inset:0;z-index:21;display:none;pointer-events:none}
+#touch-ui.active{display:block}
+.dpad{position:absolute;left:16px;bottom:16px;width:168px;height:168px;display:grid;
+  grid-template-columns:56px 56px 56px;grid-template-rows:56px 56px 56px;gap:4px;pointer-events:auto}
+#btn-up{grid-column:2;grid-row:1}
+#btn-left{grid-column:1;grid-row:2}
+#btn-down{grid-column:2;grid-row:3}
+#btn-right{grid-column:3;grid-row:2}
+.abtn{border:2px solid var(--gold);border-radius:14px;background:rgba(20,24,10,.55);color:#fff;
+  font-size:26px;font-weight:900;touch-action:none;-webkit-user-select:none;user-select:none}
+.abtn.pressed,.rbtn.pressed{background:rgba(217,168,28,.85);color:#141000;transform:scale(.94)}
+.rcluster{position:absolute;right:16px;bottom:16px;display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;
+  width:210px;pointer-events:auto}
+.rbtn{border:2px solid var(--gold);border-radius:50%;background:rgba(20,24,10,.55);color:#fff;font-weight:900;
+  width:58px;height:58px;font-size:20px;touch-action:none;-webkit-user-select:none;user-select:none}
+.rbtn.small{width:48px;height:48px;font-size:17px}
+.rbtn.fire{width:84px;height:84px;font-size:15px;background:rgba(160,30,20,.65);order:5}
+#rotate-overlay{position:fixed;inset:0;z-index:30;display:none;align-items:center;justify-content:center;text-align:center;
+  background:rgba(5,6,3,.82);padding:20px}
+#rotate-overlay.active{display:flex}
+#rotate-overlay .box{font-size:22px;font-weight:800;line-height:1.5}
+#rotate-overlay .box .big{font-size:52px;display:block;margin-bottom:10px}
+#rotate-overlay .btn{margin-top:18px}
+.modal{position:fixed;inset:0;z-index:40;display:none;align-items:center;justify-content:center;background:rgba(5,6,3,.75);padding:16px}
+.modal.active{display:flex}
+.modal-box{background:var(--panel);border:2px solid var(--gold);border-radius:12px;padding:22px;width:min(520px,94vw);max-height:88vh;overflow-y:auto}
+.modal-box h2{margin:0 0 14px;color:var(--gold2)}
+#toast-wrap{position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:60;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none}
+.toast{background:#222a14;border:1px solid var(--gold);color:var(--text);padding:11px 18px;border-radius:8px;
+  font-weight:600;box-shadow:0 8px 20px rgba(0,0,0,.5);animation:tin .25s}
+@keyframes tin{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+.badge{display:inline-block;background:var(--gold);color:#141000;font-size:11px;font-weight:900;padding:2px 8px;border-radius:10px;letter-spacing:1px}
+.locked{opacity:.55}
+.legend{font-size:13px;color:var(--dim);line-height:1.7}
+@media (max-width:640px){
+  .grid-menu{grid-template-columns:1fr 1fr;padding:12px}
+  #minimap{width:110px;height:110px}
+  .btn.big{font-size:18px;padding:14px 22px}
+}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="damage-vignette"></div>
+
+<!-- ================= SPLASH ================= -->
+<section id="screen-splash" class="screen active">
+  <h1 class="game-title">WORLD OF TANKS<span class="sub">GLOBAL WAR</span></h1>
+  <p class="splash-tag">Захватывай территории. Командуй армией. Воюй вместе с друзьями.</p>
+  <div class="splash-btns">
+    <button class="btn primary big" id="btn-to-menu">▶ В ГЛАВНОЕ МЕНЮ</button>
+    <button class="btn big" id="btn-quick">⚡ БЫСТРЫЙ БОЙ</button>
+    <button class="btn big ghost" id="btn-sound">🔊 ЗВУК</button>
+  </div>
+  <div id="loadbar-wrap"><div id="loadbar"></div></div>
+  <p class="hint">v1.0 · Three.js / WebGL · Управление: WASD — движение, мышь — наводка, ПКМ/Пробел — огонь, E — выйти из танка, Shift — форсаж</p>
+  <p class="hint" id="room-notice" style="color:var(--gold2);display:none"></p>
+</section>
+
+<!-- ================= MAIN MENU ================= -->
+<section id="screen-menu" class="screen">
+  <div class="topbar">
+    <span class="logo">⚔️ WOT: GLOBAL WAR</span>
+    <span class="spacer"></span>
+    <span class="chip"><span class="dot on"></span><b id="menu-player-name">Рядовой</b></span>
+    <span class="chip">🥇 <b id="menu-gold">0</b></span>
+    <span class="chip">💰 <b id="menu-credits">0</b></span>
+    <span class="chip">📶 <b>Онлайн</b></span>
+  </div>
+  <div class="grid-menu">
+    <div class="menu-tile" data-go="single"><span class="ico">🎯</span><b>ОДИНОЧНАЯ ИГРА</b><span>Бой с ИИ, союзники и захват зон</span></div>
+    <div class="menu-tile" data-go="multi"><span class="ico">🌐</span><b>СЕТЕВАЯ ИГРА</b><span>Комнаты, приглашения по ссылке</span></div>
+    <div class="menu-tile" data-go="friends"><span class="ico">👥</span><b>ДРУЗЬЯ</b><span id="friends-count-label">Список друзей</span></div>
+    <div class="menu-tile" data-go="hangar"><span class="ico">🏭</span><b>АНГАР</b><span>Танки, модули и камуфляж</span></div>
+    <div class="menu-tile" data-go="shop"><span class="ico">🛒</span><b>МАГАЗИН</b><span>Золото, кредиты, премиум-танки</span></div>
+    <div class="menu-tile" data-go="map"><span class="ico">🗺️</span><b>МИРОВАЯ КАРТА</b><span>Захват стран и территорий</span></div>
+    <div class="menu-tile" data-go="settings"><span class="ico">⚙️</span><b>НАСТРОЙКИ</b><span>Графика, звук, управление</span></div>
+    <div class="menu-tile" data-go="profile"><span class="ico">🧑‍✈️</span><b>ПРОФИЛЬ</b><span>Статистика и достижения</span></div>
+  </div>
+  <div class="content">
+    <div class="card">
+      <h2 class="sec">📋 Рекомендуемое</h2>
+      <p>Создайте <b>сетевая комната</b> и отправьте ссылку другу — он попадёт в игру и присоединится к бою. В одиночной игре доступны 4 сложности: ЛЁГКАЯ, СРЕДНЯЯ, ЖЁСТКАЯ и <b style="color:#ff6b5e">NIGHTMARE</b> (с самолётами, сбрасывающими TNT).</p>
+      <div class="row">
+        <button class="btn primary" id="btn-create-room-quick">🌐 Создать комнату</button>
+        <button class="btn" id="btn-play-quick2">🎯 Играть соло</button>
+        <button class="btn ghost" id="btn-copy-code">🔑 Мой код: <span id="my-code-label">—</span></button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= HANGAR ================= -->
+<section id="screen-hangar" class="screen">
+  <div class="topbar"><button class="btn small ghost" data-back>◀ Меню</button><span class="logo">🏭 АНГАР</span><span class="spacer"></span>
+    <span class="chip">🥇 <b id="hangar-gold">0</b></span><span class="chip">💰 <b id="hangar-credits">0</b></span></div>
+  <div class="content">
+    <div class="row" style="margin-bottom:14px">
+      <button class="btn" id="tab-ussr">🇷🇺 СССР</button>
+      <button class="btn ghost" id="tab-de">🇩🇪 ГЕРМАНИЯ</button>
+      <span style="flex:1"></span><span class="legend">Выберите танк, чтобы увидеть характеристики и модули</span>
+    </div>
+    <div class="tank-grid" id="tank-grid"></div>
+    <div class="card" id="tank-detail" style="display:none">
+      <h2 class="sec" id="td-title">Танк</h2>
+      <div class="row" style="align-items:flex-start">
+        <div style="flex:1;min-width:240px">
+          <p id="td-desc" class="legend"></p>
+          <div id="td-stats"></div>
+        </div>
+        <div style="flex:1;min-width:260px">
+          <label>Камуфляж / окраска</label>
+          <div class="row" id="camo-picker"></div>
+          <label style="margin-top:12px">Модули улучшений (уровень 0–3)</label>
+          <div id="upgrade-list"></div>
+          <div class="row" style="margin-top:14px">
+            <button class="btn primary" id="btn-buy-tank">Купить</button>
+            <button class="btn" id="btn-equip-tank">Выбрать для боя</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= SHOP ================= -->
+<section id="screen-shop" class="screen">
+  <div class="topbar"><button class="btn small ghost" data-back>◀ Меню</button><span class="logo">🛒 МАГАЗИН</span><span class="spacer"></span>
+    <span class="chip">🥇 <b id="shop-gold">0</b></span><span class="chip">💰 <b id="shop-credits">0</b></span></div>
+  <div class="content">
+    <div class="card"><h2 class="sec">💎 Валюты</h2>
+      <div class="tank-grid">
+        <div class="card"><h3>Малый набор</h3><p>1 000 золота</p><button class="btn" data-pack="gold1000">Купить · $0.99</button></div>
+        <div class="card"><h3>Большой набор</h3><p>5 500 золота</p><button class="btn" data-pack="gold5500">Купить · $4.99</button></div>
+        <div class="card"><h3>Кредиты</h3><p>50 000 кредитов</p><button class="btn" data-pack="cr50000">Купить · $2.99</button></div>
+        <div class="card"><h3>🎁 Ежедневный бонус</h3><p>Бесплатно: 500 кредитов и 10 золота</p><button class="btn primary" id="btn-daily">Забрать</button></div>
+      </div>
+      <p class="legend">Демо-режим: покупки в этой сборке бесплатны и начисляются мгновенно. В продакшене здесь подключается платёжная система.</p>
+    </div>
+    <div class="card"><h2 class="sec">⭐ Премиум-танки</h2><div class="tank-grid" id="premium-grid"></div></div>
+  </div>
+</section>
+
+<!-- ================= FRIENDS ================= -->
+<section id="screen-friends" class="screen">
+  <div class="topbar"><button class="btn small ghost" data-back>◀ Меню</button><span class="logo">👥 ДРУЗЬЯ</span><span class="spacer"></span>
+    <span class="chip">Мой код: <b id="friends-my-code">—</b></span></div>
+  <div class="content">
+    <div class="card"><h2 class="sec">➕ Добавить друга</h2>
+      <div class="row">
+        <input id="friend-input" placeholder="Никнейм или код друга (например WOTGW-XXXX)">
+        <button class="btn primary" id="btn-add-friend">Отправить заявку</button>
+      </div>
+      <p class="legend">Заявка отправится мгновенно (демо: ответ приходит автоматически через пару секунд). Онлайн-статус обновляется каждые 20 секунд.</p>
+    </div>
+    <div class="card"><h2 class="sec">📩 Входящие заявки <span class="badge" id="req-badge" style="display:none">0</span></h2>
+      <div id="requests-list"><p class="legend">Нет заявок.</p></div>
+    </div>
+    <div class="card"><h2 class="sec">🧑‍🤝‍🧑 Мои друзья</h2><div id="friends-list"></div></div>
+  </div>
+</section>
+
+<!-- ================= WORLD MAP ================= -->
+<section id="screen-map" class="screen">
+  <div class="topbar"><button class="btn small ghost" data-back>◀ Меню</button><span class="logo">🗺️ МИРОВАЯ КАРТА</span><span class="spacer"></span>
+    <span class="chip">🏳️ Территорий: <b id="territory-count">0</b></span></div>
+  <div class="content">
+    <p class="legend">Нажмите на регион, чтобы начать операцию по захвату. Победа в бою передаёт регион вашей стране. Захваченные территории сохраняются в профиле.</p>
+    <div class="map-grid" id="region-grid"></div>
+    <div class="card"><h2 class="sec">🏆 Достижения</h2><div id="achievements-list"></div></div>
+  </div>
+</section>
+
+<!-- ================= LOBBY ================= -->
+<section id="screen-lobby" class="screen">
+  <div class="topbar"><button class="btn small ghost" data-back>◀ Меню</button><span class="logo">🌐 СЕТЕВАЯ ИГРА</span><span class="spacer"></span>
+    <span class="chip">Статус: <b id="net-status">Не подключено</b></span></div>
+  <div class="content">
+    <div class="row">
+      <div class="card" style="flex:1;min-width:280px"><h2 class="sec">Создать комнату</h2>
+        <p class="legend">Комната создаётся через P2P-соединение (PeerJS). Отправьте другу ссылку — он откроет игру и сразу увидит приглашение.</p>
+        <button class="btn primary" id="btn-create-room">➕ Создать комнату</button>
+        <div id="room-info" style="display:none;margin-top:12px">
+          <label>Код комнаты</label><input id="room-code-display" readonly>
+          <label style="margin-top:10px">Ссылка приглашения</label><input id="room-link-display" readonly>
+          <div class="row" style="margin-top:10px">
+            <button class="btn" id="btn-copy-link">📋 Копировать ссылку</button>
+            <button class="btn ghost" id="btn-close-room">Закрыть комнату</button>
+          </div>
+        </div>
+      </div>
+      <div class="card" style="flex:1;min-width:280px"><h2 class="sec">Присоединиться</h2>
+        <label>Код комнаты или полная ссылка</label>
+        <input id="join-input" placeholder="Например: ABC123 или вставьте ссылку">
+        <div class="row" style="margin-top:10px"><button class="btn primary" id="btn-join-room">🔗 Подключиться</button></div>
+        <p class="legend" id="join-hint">Если друг уже создал комнату — вставьте ему код/ссылку. Если у вас нет кода, создайте свою комнату и пригласите друга.</p>
+      </div>
+    </div>
+    <div class="card"><h2 class="sec">👥 Участники комнаты</h2><div id="participants-list"><p class="legend">Комната не создана. Создайте комнату или присоединитесь по коду.</p></div></div>
+    <div class="card"><h2 class="sec">⚙️ Настройки матча</h2>
+      <div class="row">
+        <div style="flex:1;min-width:160px"><label>Страна</label><select id="cfg-nation"><option value="ussr">🇷🇺 СССР</option><option value="de">🇩🇪 Германия</option></select></div>
+        <div style="flex:1;min-width:160px"><label>Танк</label><select id="cfg-tank"></select></div>
+        <div style="flex:1;min-width:160px"><label>Сложность</label><select id="cfg-difficulty"><option value="easy">ЛЁГКАЯ</option><option value="medium" selected>СРЕДНЯЯ</option><option value="hard">ЖЁСТКАЯ</option><option value="nightmare">NIGHTMARE</option></select></div>
+        <div style="flex:1;min-width:160px"><label>Карта</label><select id="cfg-map"></select></div>
+        <div style="flex:1;min-width:160px"><label>ИИ-союзники: <b id="ai-count-label">3</b></label><input type="range" id="cfg-ai" min="0" max="5" value="3" style="padding:0"></div>
+        <div style="flex:1;min-width:160px"><label>Сторона</label><select id="cfg-side"><option value="ally">Союзники</option><option value="axis">Ось</option><option value="solo">Соло-бой</option></select></div>
+      </div>
+      <div class="row" style="margin-top:14px">
+        <button class="btn primary big" id="btn-start-game">▶ НАЧАТЬ ИГРУ</button>
+        <span class="legend" id="start-hint">В одиночной комнате игра стартует сразу. Хост запускает бой для всех участников.</span>
+      </div>
+    </div>
+    <div class="card"><h2 class="sec">💬 Чат комнаты</h2>
+      <div id="chat-log" style="max-height:140px;overflow-y:auto;margin-bottom:10px"></div>
+      <div class="row"><input id="chat-input" placeholder="Сообщение..."><button class="btn" id="btn-chat-send">Отправить</button></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= SETTINGS ================= -->
+<section id="screen-settings" class="screen">
+  <div class="topbar"><button class="btn small ghost" data-back>◀ Меню</button><span class="logo">⚙️ НАСТРОЙКИ</span></div>
+  <div class="content">
+    <div class="card"><h2 class="sec">🖥️ Графика</h2>
+      <label>Качество</label><select id="set-quality"><option value="low">Низкое</option><option value="high" selected>Высокое</option></select>
+      <label style="margin-top:12px">Время суток</label><select id="set-daynight"><option value="day">☀️ День</option><option value="night">🌙 Ночь</option></select>
+      <label style="margin-top:12px">Погода</label><select id="set-weather"><option value="clear">Ясно</option><option value="rain">🌧️ Дождь</option><option value="fog">🌫️ Туман</option></select>
+      <label style="margin-top:12px">Чувствительность мыши</label><input type="range" id="set-sens" min="40" max="200" value="100">
+    </div>
+    <div class="card"><h2 class="sec">🔊 Звук</h2>
+      <label>Громкость</label><input type="range" id="set-volume" min="0" max="100" value="70">
+      <div class="row" style="margin-top:12px"><button class="btn" id="btn-toggle-music">🎵 Музыка главного меню: ВКЛ</button></div>
+    </div>
+    <div class="card"><h2 class="sec">⌨️ Управление</h2>
+      <p class="legend">WASD / стрелки — движение · Мышь — наводка орудия · ЛКМ / Пробел — огонь · Shift — форсаж · E — выйти/войти в танк · F — захват чужого танка (находясь пешком) · Esc — пауза.<br>На телефоне: экранные кнопки-стрелки — движение и поворот, ↺/↻ — наводка орудия, 🔥 — огонь, 🚀 — форсаж. Играйте в горизонтальном положении экрана.</p>
+    </div>
+    <div class="card"><h2 class="sec">🗑️ Данные</h2>
+      <button class="btn danger" id="btn-reset-save">Сбросить прогресс и сохранения</button>
+    </div>
+  </div>
+</section>
+
+<!-- ================= PROFILE ================= -->
+<section id="screen-profile" class="screen">
+  <div class="topbar"><button class="btn small ghost" data-back>◀ Меню</button><span class="logo">🧑‍✈️ ПРОФИЛЬ</span></div>
+  <div class="content">
+    <div class="card"><h2 class="sec">👤 Игрок</h2>
+      <div class="row" style="align-items:flex-end">
+        <div style="flex:1;min-width:200px"><label>Никнейм</label><input id="profile-name" maxlength="20"></div>
+        <button class="btn primary" id="btn-save-profile">Сохранить</button>
+      </div>
+      <p class="legend" style="margin-top:12px">Игровой код: <b id="profile-code" style="color:var(--gold2)"></b> — делитесь им, чтобы друзья могли добавить вас.</p>
+    </div>
+    <div class="card"><h2 class="sec">📊 Статистика</h2><div id="profile-stats"></div></div>
+    <div class="card"><h2 class="sec">🏆 Достижения</h2><div id="profile-achievements"></div></div>
+  </div>
+</section>
+
+<!-- ================= HUD ================= -->
+<div id="hud">
+  <div id="hud-buttons"><button class="btn small" id="btn-pause">⏸ Пауза</button><button class="btn small danger" id="btn-leave">✖ Покинуть</button></div>
+  <div class="top-center">
+    <div class="score-row"><span class="ally">🟢 <span id="score-ally">0</span></span><span id="battle-timer">05:00</span><span class="enemy"><span id="score-enemy">0</span> 🔴</span></div>
+    <div id="zone-bar"><div class="za" id="zb-a" style="width:33%"></div><div class="zn" id="zb-n" style="width:34%"></div><div class="ze" id="zb-e" style="width:33%"></div></div>
+  </div>
+  <div id="objective">🎯 Уничтожьте вражеские танки и захватите зоны!</div>
+  <div id="killfeed"></div>
+  <div id="hud-left">
+    <div id="hp-bar"><div id="hp-fill"></div></div>
+    <div id="hp-text">Броня: 100%</div>
+    <div id="reload-wrap"><div id="reload-fill"></div></div>
+    <div class="legend" style="color:#ddd;text-shadow:0 1px 3px #000" id="hud-vehicle">Танк</div>
+  </div>
+  <div id="char-hp"><div id="hp-bar"><div id="hp-fill" style="background:linear-gradient(90deg,#f39c12,#f5c93c)"></div></div><div id="hp-text">Воин: 100%</div></div>
+  <canvas id="minimap" width="150" height="150"></canvas>
+  <div id="capture-prompt"></div>
+</div>
+<div id="touch-ui">
+  <div class="dpad">
+    <button class="abtn" id="btn-up" aria-label="Вперёд">▲</button>
+    <button class="abtn" id="btn-left" aria-label="Поворот влево">◀</button>
+    <button class="abtn" id="btn-down" aria-label="Назад">▼</button>
+    <button class="abtn" id="btn-right" aria-label="Поворот вправо">▶</button>
+  </div>
+  <div class="rcluster">
+    <button class="rbtn small" id="btn-turret-left" aria-label="Наводка влево">↺</button>
+    <button class="rbtn small" id="btn-turret-right" aria-label="Наводка вправо">↻</button>
+    <button class="rbtn" id="btn-boost" aria-label="Форсаж">🚀</button>
+    <button class="rbtn" id="btn-exit" aria-label="Выйти из танка">🚶</button>
+    <button class="rbtn fire" id="btn-fire" aria-label="Огонь">🔥 ОГОНЬ</button>
+  </div>
+</div>
+<div id="rotate-overlay">
+  <div class="box">
+    <span class="big">🔄📱↔️</span>
+    Поверните телефон горизонтально!<br><span style="font-size:15px;color:var(--dim)">Игра предназначена для широкого экрана.</span>
+    <br><button class="btn" id="btn-rotate-dismiss">Играть вертикально</button>
+  </div>
+</div>
+
+<!-- ================= MODALS ================= -->
+<div class="modal" id="pause-modal"><div class="modal-box">
+  <h2>⏸ Пауза</h2>
+  <div class="row" style="flex-direction:column;align-items:stretch">
+    <button class="btn primary" id="btn-resume">▶ Продолжить</button>
+    <button class="btn" id="btn-restart">↻ Заново</button>
+    <button class="btn danger" id="btn-quit">✖ Выйти в меню</button>
+  </div>
+</div></div>
+
+<div class="modal" id="result-modal"><div class="modal-box" style="text-align:center">
+  <h2 id="result-title" style="font-size:34px">ПОБЕДА!</h2>
+  <p id="result-text" class="legend"></p>
+  <div class="card" style="text-align:left"><div id="result-rewards"></div></div>
+  <div class="row" style="justify-content:center">
+    <button class="btn primary" id="btn-result-ok">Продолжить</button>
+    <button class="btn" id="btn-result-retry">🔁 Ещё раз</button>
+  </div>
+</div></div>
+
+<div class="modal" id="join-modal"><div class="modal-box">
+  <h2>🌐 Приглашение в комнату</h2>
+  <p id="join-modal-text">Ваш друг приглашает вас в сетевую игру!</p>
+  <div class="row" style="flex-direction:column;align-items:stretch">
+    <button class="btn primary" id="btn-join-accept">✅ Присоединиться</button>
+    <button class="btn ghost" id="btn-join-decline">Отклонить</button>
+  </div>
+</div></div>
+
+<div id="toast-wrap"></div>
+
+<div id="boot-error" style="display:none;position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:100;
+  background:#3a120c;border:2px solid #e74c3c;color:#ffe9e6;padding:14px 20px;border-radius:10px;max-width:92vw;text-align:center;font-weight:600">
+  ⚠️ Игра не запустилась. Откройте её через локальный сервер или GitHub Pages — двойной клик по index.html не работает (браузер блокирует ES-модули на file://).
+  <br>Локально: <code>python3 -m http.server 8080</code> → открыть http://localhost:8080
+</div>
+
+<script>
+window.__wtgw_ok = false;
+window.addEventListener('error', function(e){
+  if(window.__wtgw_ok) return;
+  var b = document.getElementById('boot-error');
+  if(b){ b.style.display = 'block'; }
+});
+setTimeout(function(){
+  if(!window.__wtgw_ok){
+    var b = document.getElementById('boot-error');
+    if(b) b.style.display = 'block';
+  }
+}, 5000);
+</script>
+<script type="importmap">{"imports":{"three":"./libs/three.module.js"}}</script>
+<script src="./libs/peerjs.min.js"></script>
+<script type="module" src="./game.js"></script>
+</body>
+</html>
